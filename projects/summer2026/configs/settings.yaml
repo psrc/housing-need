@@ -60,11 +60,11 @@ steps:
   # - housing_need.steps.clean_remi_forecast
   # - housing_need.steps.pums_download
   # - housing_need.steps.puma_county_lookup
-  # - housing_need.steps.calculate_non_k12_doubled_up
-  # - housing_need.steps.calculate_k12_doubled_up
-  # - housing_need.steps.calculate_hh_from_pit
-  # - housing_need.steps.sum_need_from_homelessness
-  # - housing_need.steps.split_future_need_components
-  # - housing_need.steps.calculate_hist_hhsz
-  # - housing_need.steps.calculate_housing_need
+  - housing_need.steps.calculate_non_k12_doubled_up
+  - housing_need.steps.calculate_k12_doubled_up
+  - housing_need.steps.calculate_hh_from_pit
+  - housing_need.steps.sum_need_from_homelessness
+  - housing_need.steps.split_future_need_components
+  - housing_need.steps.calculate_hist_hhsz
+  - housing_need.steps.calculate_housing_need
   - housing_need.steps.split_future_need_AMI

@@ -22,7 +22,7 @@ def calculate_non_k12_doubled_up(h, p):
     poverty_mask = (p['POVPIP'] < 200)
     relatives_mask = (~p['RELSHIPP'].isin([20,21,22,23,24])) & (p['AGEP'] > 25)
     p_filter = p.loc[poverty_mask & relatives_mask]['SERIALNO']
-    return h.loc[h_filter & p['SERIALNO'].isin(p_filter)]['WGTP'].sum()
+    return h.loc[h_filter & h['SERIALNO'].isin(p_filter)]['WGTP'].sum()
 
 def run_step(context):
     # Load the household and person data
