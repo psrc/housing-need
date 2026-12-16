@@ -1,5 +1,18 @@
+import numpy as np
 import pandas as pd
 import requests
+
+# Geography columns the Census API appends to every response.
+GEOGRAPHY_COLUMNS = [
+    'state', 'county', 'tract', 'block group', 'block', 'place',
+    'congressional district',
+]
+
+# ACS annotation values returned in place of a number. See
+# https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html
+ACS_ANNOTATION_VALUES = [
+    -999999999, -888888888, -666666666, -555555555, -333333333, -222222222,
+]
 
 
 class CensusApi:
@@ -34,7 +47,7 @@ class CensusApi:
             if df.empty:
                 df = chunk_df
             else:
-                df.drop(columns=['state', 'county', 'tract'], inplace=True, errors='ignore')
+                df.drop(columns=GEOGRAPHY_COLUMNS, inplace=True, errors='ignore')
                 df = df.merge(chunk_df, left_index=True, right_index=True)
         return df
 
@@ -83,6 +96,41 @@ class CensusApi:
         df = df[['geoid', 'name'] + list(variables_dict.keys())]
         return df
 
+    def get_acs_data(self, variables_dict, year, geog, county_ids, state_id, dataset='acs5'):
+        """
+        Takes in a dictionary of ACS estimate variables and returns ACS data in a dataframe.
+
+        variables_dict maps output column names to lists of estimate variables, e.g.
+        {'renter_hh': ['B25003_003E']}. Variables listed together are summed.
+
+        dataset is the path under acs/, e.g. 'acs5', 'acs1', 'acs5/subject' or
+        'acs5/profile'.
+
+        ACS annotation values (e.g. -666666666) become NaN.
+        """
+        if geog == 'block':
+            raise ValueError("ACS data is not published at the block level")
+        # dict.fromkeys de-duplicates while keeping order, so a variable can appear in
+        # more than one group but is only requested once.
+        acs_vars = list(dict.fromkeys(i for j in variables_dict.values() for i in j))
+
+        in_predicates = self.create_in_predicates(geog, county_ids, state_id)
+        # At state level there is no 'in' clause, so filter to state_id in 'for'.
+        for_predicates = f'state:{state_id}' if geog == 'state' else f'{geog}:*'
+        dataset_url = f'acs/{dataset}'
+        variables = ['GEO_ID', 'NAME'] + acs_vars
+        df = self.get_table(variables, year, for_predicates, in_predicates, dataset_url)
+
+        df[acs_vars] = df[acs_vars].astype(float).replace(ACS_ANNOTATION_VALUES, np.nan)
+        for key, value in variables_dict.items():
+            # min_count keeps the result NaN if any component is missing, rather than
+            # silently summing to a partial total.
+            df[key] = df[value].sum(axis=1, min_count=len(value))
+
+        df = self.create_geoid(geog, df)
+        df.rename(columns={'NAME': 'name'}, inplace=True)
+        return df[['geoid', 'name'] + list(variables_dict.keys())]
+
     def get_dec_county_totals(self, state_id, year=2020):
         """
         Returns total population, group quarters population, total housing units and
@@ -98,6 +146,29 @@ class CensusApi:
         df = self.get_dec_data(variables_dict, year, 'county', dataset, [], state_id)
         return df.rename(columns={'geoid': 'county_id'})
 
+    def get_acs_age_data(self, state_id, year=2020, geog='state', county_ids=()):
+        """
+        Returns ACS 5-year total population, householders and group quarters population
+        by age as a long dataframe with columns geoid, name, measure, age_group, estimate.
+
+        measure is 'pop', 'hh' or 'gq_pop'. Bins for 'pop' and 'hh' align (the
+        householder bins from B25007, plus age_0_14 for 'pop'). 'gq_pop' uses the same
+        bins except 55-64, which B26101 does not split.
+        Each measure also has an age_group 'total' straight from the table's total.
+        """
+        if year not in ACS_AGE_YEAR_CONFIG:
+            raise ValueError(
+                f"No ACS age data configured for {year}. "
+                f"Supported years: {sorted(ACS_AGE_YEAR_CONFIG)}"
+            )
+        frames = []
+        for measure, (dataset, variables_dict) in ACS_AGE_YEAR_CONFIG[year].items():
+            df = self.get_acs_data(variables_dict, year, geog, county_ids, state_id, dataset)
+            df = df.melt(id_vars=['geoid', 'name'], var_name='age_group', value_name='estimate')
+            df.insert(2, 'measure', measure)
+            frames.append(df)
+        return pd.concat(frames, ignore_index=True)
+
     def create_geoid(self, geog, df):
         geog_slices = {
             'block': -15,
@@ -105,6 +176,7 @@ class CensusApi:
             'block group': -12,
             'county': -5,
             'place': -7,
+            'congressional district': -4,
             'state': -2
         }
         df['geoid'] = df['GEO_ID'].str.slice(start=geog_slices[geog]).astype('int64')
@@ -270,6 +342,74 @@ COUNTY_TOTALS_YEAR_CONFIG = {
     }),
 }
 
+# ---------------------------------------------------------------------------
+# ACS variable specifications
+# ---------------------------------------------------------------------------
+
+# ACS 5-year B01001: SEX BY AGE (total population). Collapsed to match the
+# householder bins in B25007, with under-15 kept as its own bin.
+ACS_POP_DICT_B01001 = {
+    'total': ['B01001_001E'],
+    'age_0_14': [
+        'B01001_003E', 'B01001_004E', 'B01001_005E',
+        'B01001_027E', 'B01001_028E', 'B01001_029E',
+    ],
+    'age_15_24': [
+        'B01001_006E', 'B01001_007E', 'B01001_008E', 'B01001_009E', 'B01001_010E',
+        'B01001_030E', 'B01001_031E', 'B01001_032E', 'B01001_033E', 'B01001_034E',
+    ],
+    'age_25_34': ['B01001_011E', 'B01001_012E', 'B01001_035E', 'B01001_036E'],
+    'age_35_44': ['B01001_013E', 'B01001_014E', 'B01001_037E', 'B01001_038E'],
+    'age_45_54': ['B01001_015E', 'B01001_016E', 'B01001_039E', 'B01001_040E'],
+    'age_55_59': ['B01001_017E', 'B01001_041E'],
+    'age_60_64': ['B01001_018E', 'B01001_019E', 'B01001_042E', 'B01001_043E'],
+    'age_65_74': [
+        'B01001_020E', 'B01001_021E', 'B01001_022E',
+        'B01001_044E', 'B01001_045E', 'B01001_046E',
+    ],
+    'age_75_84': ['B01001_023E', 'B01001_024E', 'B01001_047E', 'B01001_048E'],
+    'age_85_plus': ['B01001_025E', 'B01001_049E'],
+}
+
+# ACS 5-year B25007: TENURE BY AGE OF HOUSEHOLDER (owner + renter). This is the
+# most detailed householder-age table in the ACS.
+ACS_HH_DICT_B25007 = {
+    'total': ['B25007_001E'],
+    'age_15_24': ['B25007_003E', 'B25007_013E'],
+    'age_25_34': ['B25007_004E', 'B25007_014E'],
+    'age_35_44': ['B25007_005E', 'B25007_015E'],
+    'age_45_54': ['B25007_006E', 'B25007_016E'],
+    'age_55_59': ['B25007_007E', 'B25007_017E'],
+    'age_60_64': ['B25007_008E', 'B25007_018E'],
+    'age_65_74': ['B25007_009E', 'B25007_019E'],
+    'age_75_84': ['B25007_010E', 'B25007_020E'],
+    'age_85_plus': ['B25007_011E', 'B25007_021E'],
+}
+
+# ACS 5-year B26101: GROUP QUARTERS TYPE (3 TYPES) BY SEX BY AGE, the
+# "Group quarters population" rows (both sexes). 15-17 and 18-24 are combined so
+# the bins nest inside the 5-year GMA forecast bins; 55-64 cannot be split.
+ACS_GQ_POP_DICT_B26101 = {
+    'total': ['B26101_034E'],
+    'age_0_14': ['B26101_035E'],
+    'age_15_24': ['B26101_036E', 'B26101_037E'],
+    'age_25_34': ['B26101_038E'],
+    'age_35_44': ['B26101_039E'],
+    'age_45_54': ['B26101_040E'],
+    'age_55_64': ['B26101_041E'],
+    'age_65_74': ['B26101_042E'],
+    'age_75_84': ['B26101_043E'],
+    'age_85_plus': ['B26101_044E'],
+}
+
+ACS_AGE_YEAR_CONFIG = {
+    2020: {
+        'pop': ('acs5', ACS_POP_DICT_B01001),
+        'hh': ('acs5', ACS_HH_DICT_B25007),
+        'gq_pop': ('acs5', ACS_GQ_POP_DICT_B26101),
+    },
+}
+
 # 2020 PL 94-171 H1: OCCUPANCY STATUS, used for vacancy rates.
 VACANCY_YEAR_CONFIG = {
     2020: ('pl', {
@@ -277,3 +417,4 @@ VACANCY_YEAR_CONFIG = {
         'occupied_units': ['H1_002N'],
     }),
 }
+
