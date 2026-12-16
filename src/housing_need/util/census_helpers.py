@@ -23,7 +23,14 @@ class CensusApi:
                 predicates["in"] = in_predicates
             predicates["key"] = self.api_key
             r = requests.get(base_url, params=predicates, timeout=self.timeout)
-            chunk_df = pd.DataFrame(r.json()[1:], columns=r.json()[0])
+            try:
+                data = r.json()
+            except ValueError:
+                raise RuntimeError(
+                    f"Census API returned a non-JSON response (HTTP {r.status_code}). "
+                    "Check that the API key is valid."
+                ) from None
+            chunk_df = pd.DataFrame(data[1:], columns=data[0])
             if df.empty:
                 df = chunk_df
             else:
@@ -75,6 +82,21 @@ class CensusApi:
         df.rename(columns={'NAME': 'name'}, inplace=True)
         df = df[['geoid', 'name'] + list(variables_dict.keys())]
         return df
+
+    def get_dec_county_totals(self, state_id, year=2020):
+        """
+        Returns total population, group quarters population, total housing units and
+        occupied housing units for every county in a state from the decennial census.
+        """
+        if year not in COUNTY_TOTALS_YEAR_CONFIG:
+            raise ValueError(
+                f"No county totals configured for {year}. "
+                f"Supported years: {sorted(COUNTY_TOTALS_YEAR_CONFIG)}"
+            )
+        dataset, variables_dict = COUNTY_TOTALS_YEAR_CONFIG[year]
+        # County geography only needs the state predicate, so no county ids are required.
+        df = self.get_dec_data(variables_dict, year, 'county', dataset, [], state_id)
+        return df.rename(columns={'geoid': 'county_id'})
 
     def create_geoid(self, geog, df):
         geog_slices = {
@@ -234,6 +256,18 @@ GQ_YEAR_CONFIG = {
         'total_pop': ('dhc', GQ_TOTAL_POP_DICT_2020),
         'gq_pop': ('dhc', GQ_POP_DICT_2020),
     },
+}
+
+# 2020 DHC P1 (total population), P18 (group quarters population),
+# H1 (housing units) and H3 (occupancy status), used for county totals.
+COUNTY_TOTALS_YEAR_CONFIG = {
+    2020: ('dhc', {
+        'total_pop': ['P1_001N'],
+        'gq_pop': ['P18_001N'],
+        'total_units': ['H1_001N'],
+        'occupied_units': ['H3_002N'],
+        'gq_other_inst': ['PCO10_001N']
+    }),
 }
 
 # 2020 PL 94-171 H1: OCCUPANCY STATUS, used for vacancy rates.
