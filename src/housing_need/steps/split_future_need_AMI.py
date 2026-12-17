@@ -4,7 +4,8 @@ Follows Commerce's "Establishing Housing Targets for your Community" (2023) meth
 need by income level is the sum of three components:
 
 1. Housing to eliminate baseline renter cost burden, from CHAS cost-burdened renter households
-   scaled to current OFM households and run through a vacancy-chain model (Exhibit 21).
+   scaled to current OFM households and run through the HAPT vacancy-chain model (Exhibit 21).
+   PUMS rental units split CHAS Table 18C's >80% AMI units into 80-100%, 100-120% and >120%.
 2. Housing for the baseline homeless population, allocated to counties by share of current
    housing units and split across income levels (Exhibit 22).
 3. Additional housing to accommodate population growth, which is the total net new need minus
@@ -14,14 +15,15 @@ need by income level is the sum of three components:
 Exhibit 25 combines the components. Results are written to an Excel workbook, one tab per exhibit.
 """
 
-import io
-import zipfile
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from openpyxl.styles import Alignment, Font
 from openpyxl.utils import get_column_letter
+
+from housing_need.util.hud_helpers import read_hud_income_limits
+from housing_need.util.vacancy_chain import move_out_shares, rental_shares_over_80, vacancy_chain
 
 # First est column of each structure-type block in CHAS Table 18C (est2, est27, est52, est77).
 T18C_BLOCK_STARTS = (2, 27, 52, 77)
@@ -74,59 +76,25 @@ def unit_afford_matrix(row):
     return m
 
 
-def move_out_probs(m):
-    """Share of a moving cost-burdened household's vacated units by unit level (4 levels).
-
-    Cost-burdened households are assumed to live in units priced above their income band."""
-    p = np.zeros((5, 4))
-    for i in range(5):
-        lowest = min(min(i, 3) + 1, 3)
-        allowed = np.arange(4) >= lowest
-        counts = m[:, i] * allowed
-        p[i] = counts / counts.sum()
-    return p
+def load_pums_rental_split(intermediate_dir, median_income):
+    """Shares of PUMS rentals above 80% AMI at 80-100%, 100-120% and >120% AMI, by county."""
+    puma_cnty = pd.read_csv(intermediate_dir / 'puma_geog_lookup_cnty.csv')[['PUMA', 'county_id']]
+    pums = (
+        pd.read_csv(intermediate_dir / 'psam_h53.csv', usecols=['PUMA', 'TEN', 'GRNTP', 'ADJHSG', 'BDSP', 'WGTP'])
+        .merge(puma_cnty, on='PUMA')
+    )
+    return rental_shares_over_80(pums, median_income)
 
 
-def vacancy_chain(cost_burden_hh, m, vacancy_rate, years):
-    """Build 1/years of each level's need per year; vacated units are re-occupied until no cost burden remains.
-
-    Returns new production and units vacated that address need, by income level."""
-    p = move_out_probs(m)
-    occupancy = 1 - vacancy_rate
-    need = np.asarray(cost_burden_hh, dtype=float).copy()
-    annual = need / occupancy / years
-    new_prod, vacated = np.zeros(5), np.zeros(5)
-
-    for _ in range(years):
-        build = np.minimum(annual, need / occupancy)
-        new_prod += build
-        need -= build * occupancy
-        movers = build * occupancy
-        for _ in range(500):
-            if movers.sum() < 1e-9:
-                break
-            released = movers @ p
-            # Units above 80% AMI are split between the 80-100 and 100-120 bands by remaining need.
-            top_need = need[3:]
-            top_share = top_need / top_need.sum() if top_need.sum() > 0 else np.zeros(2)
-            avail = np.concatenate([released[:3], released[3] * top_share])
-            housed = np.minimum(avail * occupancy, need)
-            need -= housed
-            vacated += housed / occupancy
-            movers = housed
-    return new_prod, vacated
-
-
-def calculate_cost_burden_need(chas, t18c, vacancy_rates, county_ids, levels, years):
+def calculate_cost_burden_need(chas, t18c, rental_split, vacancy_rates, county_ids, levels, steps):
     """Run the vacancy-chain model for each county; one row per county and income level."""
     vacancy = vacancy_rates.set_index('county_id')['vacancy_rate']
     results = []
     for county_id in county_ids:
         county_chas = chas.loc[chas['county_id'] == county_id].set_index('income_level').reindex(levels)
         cost_burden = county_chas['cost_burden_over_30_adj'].to_numpy()
-        prod, vacated = vacancy_chain(
-            cost_burden, unit_afford_matrix(t18c.loc[county_id]), vacancy[county_id], years
-        )
+        shares = move_out_shares(unit_afford_matrix(t18c.loc[county_id]), rental_split.loc[county_id].to_numpy())
+        prod, vacated = vacancy_chain(cost_burden, shares, vacancy[county_id], steps)
         results.append(pd.DataFrame({
             'county_id': county_id,
             'income_level': levels,
@@ -183,17 +151,6 @@ def calculate_growth_component(counties, cost_burden_need, homeless):
 
 
 # --- Exhibit 24: share of households by income level ---
-
-def read_hud_income_limits(path):
-    """Read a HUD Income Limits workbook, dropping its core-properties part (malformed dates break openpyxl)."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(buf, 'w') as zout:
-        for item in zin.infolist():
-            if item.filename != 'docProps/core.xml':
-                zout.writestr(item, zin.read(item.filename))
-    buf.seek(0)
-    return pd.read_excel(buf)
-
 
 def load_county_median_income(path, state_id, year):
     """HUD 4-person median family income by county_id."""
@@ -366,12 +323,17 @@ def run_step(context):
     vacancy_rates = vacancy_rates.loc[vacancy_rates['year'] == context['vacancy_rates_year']]
     ofm_housing = pd.read_csv(intermediate_dir / 'ofm_housing_estimates.csv')
 
+    median_income = load_county_median_income(
+        data_dir / context['data']['hud_income_limits'], context['state_id'], settings['hud_income_limits_year']
+    )
+
     # Exhibit 21
     chas = load_chas_cost_burden(data_dir / context['data']['hud_chas'], county_map, cost_burden_levels)
     chas = scale_cost_burden_to_ofm(chas, vacancy_rates, ofm_housing)
     t18c = load_t18c(data_dir / context['data']['hud_chas_t18c'])
+    rental_split = load_pums_rental_split(intermediate_dir, median_income)
     cost_burden_need = calculate_cost_burden_need(
-        chas, t18c, vacancy_rates, county_ids, cost_burden_levels, settings['cost_burden_build_years']
+        chas, t18c, rental_split, vacancy_rates, county_ids, cost_burden_levels, settings['cost_burden_build_years']
     )
 
     # Exhibits 22 and 23
@@ -382,9 +344,6 @@ def run_step(context):
     growth = calculate_growth_component(counties, cost_burden_need, homeless['hh_homeless'])
 
     # Exhibit 24
-    median_income = load_county_median_income(
-        data_dir / context['data']['hud_income_limits'], context['state_id'], settings['hud_income_limits_year']
-    )
     pums = load_pums_income_ratios(intermediate_dir, median_income, settings['hamfi_size_factors'])
     income_shares = calculate_income_shares(chas, pums, levels, settings['moderate_income_upper_ami'])
 

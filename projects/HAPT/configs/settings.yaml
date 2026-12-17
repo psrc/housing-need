@@ -58,7 +58,7 @@ steps:
   - housing_need.steps.calculate_headship_rates
   # - housing_need.steps.calculate_vacancy_rates
   # - housing_need.steps.clean_remi_forecast
-  - housing_need.steps.pums_download
+  # - housing_need.steps.pums_download # PUMS is downloaded in get_hapt_census_inputs.ipynb
   # - housing_need.steps.puma_county_lookup
   # - housing_need.steps.calculate_non_k12_doubled_up
   # - housing_need.steps.calculate_k12_doubled_up
