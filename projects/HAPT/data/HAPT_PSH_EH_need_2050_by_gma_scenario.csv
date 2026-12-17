@@ -1,0 +1,118 @@
+county,gma_scenario,population_2050,psh_existing_2020,psh_net_new_2020_2050,eh_existing_2020,eh_net_new_2020_2050
+Adams,low,23109,0,179,18,16
+Adams,medium,26100,0,212,18,20
+Adams,high,29388,0,218,18,25
+Asotin,low,21589,0,193,9,31
+Asotin,medium,24111,0,209,9,35
+Asotin,high,30715,0,247,9,47
+Benton,low,248467,145,2445,168,104
+Benton,medium,288887,145,2769,168,148
+Benton,high,319548,145,3030,168,181
+Chelan,low,81769,54,821,384,207
+Chelan,medium,97195,54,941,384,317
+Chelan,high,124721,54,1142,384,512
+Clallam,low,74657,50,663,144,362
+Clallam,medium,87800,50,744,144,447
+Clallam,high,98274,50,815,144,515
+Clark,low,591131,571,6662,490,3214
+Clark,medium,735724,571,7819,490,4102
+Clark,high,841482,571,8779,490,4756
+Columbia,low,2847,0,25,1,0
+Columbia,medium,3366,0,29,1,1
+Columbia,high,4085,0,33,1,1
+Cowlitz,low,116058,65,1227,234,137
+Cowlitz,medium,130993,65,1344,234,184
+Cowlitz,high,146997,65,1470,234,234
+Douglas,low,46573,0,0,40,23
+Douglas,medium,56461,0,0,40,36
+Douglas,high,65703,0,0,40,48
+Ferry,low,4917,0,43,0,15
+Ferry,medium,6986,0,53,0,21
+Ferry,high,9395,0,65,0,29
+Franklin,low,117642,22,1608,181,97
+Franklin,medium,150970,22,1951,181,175
+Franklin,high,194548,22,2384,181,278
+Garfield,low,1446,0,4,1,1
+Garfield,medium,2061,0,5,1,2
+Garfield,high,2551,0,6,1,2
+Grant,low,110312,0,725,76,71
+Grant,medium,134321,0,838,76,102
+Grant,high,159567,0,957,76,135
+Grays Harbor,low,66578,88,974,206,133
+Grays Harbor,medium,76892,88,1079,206,185
+Grays Harbor,high,92068,88,1230,206,261
+Island,low,83579,18,726,116,194
+Island,medium,105250,18,865,116,274
+Island,high,120670,18,971,116,331
+Jefferson,low,35931,16,225,58,489
+Jefferson,medium,41719,16,254,58,577
+Jefferson,high,53357,16,305,58,754
+King,low,2453142,6168,41746,6071,52469
+King,medium,2879176,6168,44880,6071,62325
+King,high,3562510,6168,49844,6071,77780
+Kitsap,low,285247,114,2381,481,1072
+Kitsap,medium,335268,114,2700,481,1336
+Kitsap,high,442539,114,3310,481,1892
+Kittitas,low,51907,1,522,119,0
+Kittitas,medium,62643,1,602,119,0
+Kittitas,high,72079,1,676,119,0
+Klickitat,low,23311,27,119,15,77
+Klickitat,medium,27376,27,135,15,92
+Klickitat,high,32666,27,154,15,113
+Lewis,low,81376,58,789,60,408
+Lewis,medium,95871,58,893,60,489
+Lewis,high,107791,58,985,60,557
+Lincoln,low,9601,0,117,12,0
+Lincoln,medium,11496,0,117,12,1
+Lincoln,high,14541,0,161,12,4
+Mason,low,66840,2,886,217,33
+Mason,medium,85947,2,1048,217,102
+Mason,high,96098,2,1148,217,140
+Okanogan,low,39993,10,393,43,83
+Okanogan,medium,45101,10,431,43,98
+Okanogan,high,61584,10,535,43,149
+Pacific,low,18372,26,172,9,185
+Pacific,medium,25183,26,210,9,255
+Pacific,high,28973,26,232,9,296
+Pend Oreille,low,12873,0,70,31,0
+Pend Oreille,medium,16009,0,81,31,0
+Pend Oreille,high,21440,0,99,31,3
+Pierce,low,1067827,1071,19116,1462,6701
+Pierce,medium,1186146,1071,20724,1462,7579
+Pierce,high,1385463,1071,23401,1462,9056
+San Juan,low,19190,0,43,0,29
+San Juan,medium,23957,0,51,0,36
+San Juan,high,33144,0,65,0,50
+Skagit,low,145879,62,1485,310,231
+Skagit,medium,166281,62,1642,310,305
+Skagit,high,206608,62,1933,310,450
+Skamania,low,11516,5,52,21,51
+Skamania,medium,14006,5,59,21,65
+Skamania,high,16226,5,66,21,79
+Snohomish,low,1014555,1749,13714,777,9180
+Snohomish,medium,1138649,1749,15014,777,10378
+Snohomish,high,1297841,1749,16755,777,11926
+Spokane,low,582819,937,5146,1192,2590
+Spokane,medium,669671,937,5728,1192,3137
+Spokane,high,798495,937,6525,1192,3958
+Stevens,low,49101,0,432,56,31
+Stevens,medium,56278,0,479,56,44
+Stevens,high,74905,0,584,56,77
+Thurston,low,358251,180,3291,626,816
+Thurston,medium,407392,180,3635,626,1009
+Thurston,high,453608,180,3975,626,1194
+Wahkiakum,low,3964,0,90,12,5
+Wahkiakum,medium,5070,0,106,12,9
+Wahkiakum,high,6026,0,120,12,13
+Walla Walla,low,60333,63,658,129,0
+Walla Walla,medium,67645,63,719,129,0
+Walla Walla,high,81457,63,828,129,0
+Whatcom,low,265396,404,3182,775,401
+Whatcom,medium,304836,404,3535,775,573
+Whatcom,high,355998,404,3995,775,798
+Whitman,low,44267,8,312,26,30
+Whitman,medium,51459,8,312,26,40
+Whitman,high,58976,8,348,26,49
+Yakima,low,257807,228,3807,572,1129
+Yakima,medium,293279,228,4189,572,1354
+Yakima,high,351241,228,4779,572,1720

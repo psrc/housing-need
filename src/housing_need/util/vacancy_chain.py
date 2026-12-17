@@ -9,11 +9,11 @@ Income levels are 0-30%, >30-50%, >50-80%, >80-100% and >100-120% of AMI (index 
 all cost-burdened households above 100% AMI in the last one.
 
 Inputs:
-- CHAS Table 18C: renter-occupied units by rent affordability (0-30%, 30-50%, 50-80%, >80%) and
+- CHAS Table 15C: renter-occupied units with complete kitchen and plumbing by rent affordability (0-30%, 30-50%, 50-80%, >80%) and
   occupant income. The column for an income level gives the rent levels of the units its
   cost-burdened households vacate; cost-burdened households are assumed to live in units priced
   above their own income band.
-- PUMS rental units: Table 18C stops at >80%, so PUMS splits those units into 80-100%, 100-120%
+- PUMS rental units: Table 15C stops at >80%, so PUMS splits those units into 80-100%, 100-120%
   and 120%+. Units at 120%+ count toward the >100-120% level.
 """
 
@@ -58,7 +58,7 @@ def move_out_shares(m, over_80_split):
     """5x5 array: share of the units vacated by cost-burdened households at income level k
     (rows) that are affordable at level r (columns).
 
-    m: 4x5 Table 18C array of renter households; rows are rent levels (0-30%, 30-50%, 50-80%,
+    m: 4x5 Table 15C array of renter households; rows are rent levels (0-30%, 30-50%, 50-80%,
     >80%), columns are occupant income levels.
     over_80_split: shares of >80% rentals at 80-100%, 100-120% and >120% AMI.
 

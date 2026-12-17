@@ -8,12 +8,13 @@ authors = [
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "geopandas>=1.1.4",
+    "ipykernel>=7.4.0",
+    "ipython>=9.19.1",
+    "nbconvert>=7.18.0",
     "nbformat>=5.11.1",
     "openpyxl>=3.1.5",
     "pandas>=3.0.5",
     "pyaml>=26.7.0",
-    "pypyr>=5.9.1",
     "rapidfuzz>=3.14.5",
     "requests>=2.34.2",
     "us>=3.2.0",
